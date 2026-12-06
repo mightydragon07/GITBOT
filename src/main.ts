@@ -287,7 +287,7 @@ function renderStudents(db: Database, removing?: Set<string>): void {
   const editable = canEditInline(state.scope);
   $('#score-col-label').firstChild!.textContent = state.scope.subjectId ? 'Score' : db.settings.subjects.some((s) => s.weight !== 1) ? 'Weighted avg' : 'Average';
   $('#students-sub').textContent = editable
-    ? `${scopeLabel(db)} · click a score to edit, Enter for next`
+    ? `${scopeLabel(db)} · click a score to edit`
     : state.scope.subjectId
       ? `${scopeLabel(db)} · choose a single term to edit scores here`
       : scopeLabel(db);

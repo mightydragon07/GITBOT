@@ -28,6 +28,19 @@
     display: block;
   }
 
+  .report {
+    break-after: page;
+  }
+
+  .report:last-child {
+    break-after: auto;
+  }
+
+  .report__trend {
+    margin-top: 12pt;
+    font-size: 10pt;
+  }
+
   .report__head {
     display: flex;
     justify-content: space-between;

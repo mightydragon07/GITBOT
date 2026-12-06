@@ -545,7 +545,6 @@
 
 .subject-row {
   display: grid;
-  grid-template-columns: 1fr 84px auto;
   align-items: center;
   gap: 8px;
 }
@@ -793,8 +792,9 @@ code {
   .table .col-code,
   .table th[data-sort='code'],
   .table .col-grade,
+  .table th.col-grade,
   .table th[data-sort='subjects'],
-  .table td:nth-child(4) {
+  .table .col-subjects {
     display: none;
   }
 
