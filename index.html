@@ -2,18 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="The Veritas Engine — a gradebook for recording student results, tracking performance and printing reports." />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>The Veritas Engine</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.
       try {
         var t = JSON.parse(localStorage.getItem('veritas:db:v3') || '{}').settings?.theme;
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        if (JSON.parse(localStorage.getItem('veritas:prefs') || '{}').density === 'compact') document.documentElement.dataset.density = 'compact';
       } catch (e) {}
     </script>
   </head>
@@ -29,6 +32,11 @@
               <p class="brand__tag">Student performance</p>
             </div>
           </div>
+          <button type="button" class="palette-trigger" id="open-palette" aria-label="Open command palette" aria-keyshortcuts="Meta+K Control+K">
+            <span class="palette-trigger__icon"></span>
+            <span class="palette-trigger__text">Search or jump to…</span>
+            <kbd id="palette-kbd">⌘K</kbd>
+          </button>
           <div class="topbar__actions">
             <button type="button" class="save-status" id="save-status" aria-live="polite"></button>
             <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
@@ -38,9 +46,10 @@
       </header>
 
       <main id="main" class="page" tabindex="-1">
-        <section class="scope" aria-label="Scope">
-          <label class="scope__label" for="scope-subject">Showing</label>
-          <select id="scope-subject" class="input input--inline"></select>
+        <section class="scope" id="scope" aria-label="What to show">
+          <label class="scope__field"><span class="scope__label">Term</span><select id="scope-term" class="input input--inline"></select></label>
+          <label class="scope__field"><span class="scope__label">Class</span><select id="scope-group" class="input input--inline"></select></label>
+          <label class="scope__field"><span class="scope__label">Subject</span><select id="scope-subject" class="input input--inline"></select></label>
         </section>
 
         <section class="tiles" aria-label="Summary">
@@ -50,12 +59,18 @@
             <p class="tile__sub" id="t-students-sub"></p>
           </article>
           <article class="tile">
-            <h2 class="tile__label" id="t-mean-label">Class average</h2>
+            <div class="tile__top">
+              <h2 class="tile__label" id="t-mean-label">Class average</h2>
+              <div class="tile__spark" id="t-mean-spark"></div>
+            </div>
             <p class="tile__value num" id="t-mean">—</p>
             <p class="tile__sub" id="t-mean-sub"></p>
           </article>
           <article class="tile">
-            <h2 class="tile__label">Pass rate</h2>
+            <div class="tile__top">
+              <h2 class="tile__label">Pass rate</h2>
+              <div class="tile__spark" id="t-pass-spark"></div>
+            </div>
             <p class="tile__value num" id="t-pass">—</p>
             <div class="meter" id="t-pass-meter" aria-hidden="true"><div class="meter__fill"></div></div>
             <p class="tile__sub" id="t-pass-sub"></p>
@@ -67,13 +82,39 @@
           </article>
         </section>
 
+        <div class="insights">
+          <section class="panel" id="risk-panel" aria-labelledby="risk-heading">
+            <div class="panel__head">
+              <div>
+                <h2 id="risk-heading" class="panel__title">Needs attention</h2>
+                <p class="panel__sub" id="risk-sub"></p>
+              </div>
+              <span class="count-pill" id="risk-count" hidden></span>
+            </div>
+            <div id="risk-list"></div>
+          </section>
+          <section class="panel" aria-labelledby="trend-heading">
+            <div class="panel__head">
+              <div>
+                <h2 id="trend-heading" class="panel__title">Class average by term</h2>
+                <p class="panel__sub" id="trend-sub">Dashed line is the pass mark</p>
+              </div>
+              <button type="button" class="btn btn--ghost btn--sm" data-table-toggle="trend" aria-pressed="false">Table</button>
+            </div>
+            <div class="chart" id="chart-trend"></div>
+          </section>
+        </div>
+
         <section class="panel panel--table" aria-labelledby="students-heading">
           <div class="panel__head">
-            <h2 id="students-heading" class="panel__title">Students</h2>
+            <div>
+              <h2 id="students-heading" class="panel__title">Students</h2>
+              <p class="panel__sub" id="students-sub"></p>
+            </div>
             <div class="toolbar" id="toolbar">
               <div class="search">
                 <span class="search__icon" id="search-icon"></span>
-                <input id="search" class="input search__input" type="search" placeholder="Search name or ID" aria-label="Search students" autocomplete="off" />
+                <input id="search" class="input search__input" type="search" placeholder="Filter by name or ID" aria-label="Filter students" autocomplete="off" />
                 <kbd class="search__kbd" aria-hidden="true">/</kbd>
               </div>
               <select id="filter-standing" class="input input--inline" aria-label="Filter by standing">
@@ -82,6 +123,10 @@
                 <option value="failing">Below pass</option>
                 <option value="none">No results</option>
               </select>
+              <div class="view-menu-wrap">
+                <button type="button" class="btn btn--secondary" id="btn-view" aria-haspopup="true" aria-expanded="false" aria-controls="view-menu"></button>
+                <div class="menu" id="view-menu" role="group" aria-label="Table view options" hidden></div>
+              </div>
               <div class="toolbar__spacer"></div>
               <button type="button" class="btn btn--secondary" id="btn-import"></button>
               <button type="button" class="btn btn--secondary" id="btn-export"></button>
@@ -91,6 +136,8 @@
 
           <div class="bulkbar" id="bulkbar" hidden>
             <span id="bulk-count"></span>
+            <button type="button" class="btn btn--ghost btn--sm" id="bulk-compare" hidden>Compare</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="bulk-print">Print reports</button>
             <button type="button" class="btn btn--ghost btn--sm" id="bulk-export">Export selected</button>
             <button type="button" class="btn btn--danger-ghost btn--sm" id="bulk-delete">Delete selected</button>
             <button type="button" class="btn btn--ghost btn--sm" id="bulk-clear">Clear selection</button>
@@ -102,11 +149,12 @@
                 <tr>
                   <th class="col-check"><input type="checkbox" id="select-all" aria-label="Select all on this page" /></th>
                   <th data-sort="name" aria-sort="ascending"><button type="button">Name</button></th>
-                  <th data-sort="code"><button type="button">Student ID</button></th>
-                  <th data-sort="subjects" class="col-num"><button type="button">Subjects</button></th>
+                  <th data-sort="code" data-col="code"><button type="button">Student ID</button></th>
+                  <th data-sort="group" data-col="group"><button type="button">Class</button></th>
+                  <th data-sort="subjects" data-col="subjects" class="col-num"><button type="button">Subjects</button></th>
                   <th data-sort="score" class="col-num"><button type="button" id="score-col-label">Average</button></th>
-                  <th class="col-grade">Grade</th>
-                  <th>Standing</th>
+                  <th class="col-grade" data-col="grade">Grade</th>
+                  <th data-col="standing">Standing</th>
                   <th class="col-actions"><span class="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -133,7 +181,7 @@
             <div class="panel__head">
               <div>
                 <h2 id="subj-heading" class="panel__title">Average by subject</h2>
-                <p class="panel__sub">Mean score across all recorded results</p>
+                <p class="panel__sub" id="subj-sub">Mean score across recorded results</p>
               </div>
               <button type="button" class="btn btn--ghost btn--sm" data-table-toggle="subj" aria-pressed="false">Table</button>
             </div>
@@ -144,7 +192,10 @@
 
       <footer class="site-footer">
         <p>The Veritas Engine &copy; <span id="year"></span> Mighty Dragon</p>
-        <p class="muted">Shortcuts: <kbd>/</kbd> search · <kbd>N</kbd> new student</p>
+        <p class="muted">
+          <kbd id="footer-kbd">⌘K</kbd> commands · <kbd>/</kbd> filter · <kbd>N</kbd> new student ·
+          <button type="button" class="link-btn link-btn--quiet" id="replay-tour">Show tour</button>
+        </p>
       </footer>
     </div>
 

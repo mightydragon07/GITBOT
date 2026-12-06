@@ -1,5 +1,5 @@
-import type { BandCount, SubjectStat } from '../stats';
-import { fmt, h } from './dom';
+import type { BandCount, SubjectStat, TermPoint } from '../stats';
+import { fmt, h, svg } from './dom';
 
 /**
  * Bar charts built from HTML so bars persist between renders: when data changes, the
@@ -9,7 +9,7 @@ import { fmt, h } from './dom';
 
 let tooltip: HTMLElement | null = null;
 
-function showTip(target: HTMLElement, lines: [string, string][]): void {
+export function showTip(target: Element, lines: [string, string][]): void {
   tooltip ??= document.body.appendChild(h('div', { class: 'chart-tip', role: 'presentation' }));
   tooltip.replaceChildren(...lines.map(([k, v], i) => (i === 0 ? h('strong', null, k) : h('div', { class: 'chart-tip__row' }, h('span', null, k), h('span', { class: 'num' }, v)))));
   const r = target.getBoundingClientRect();
@@ -20,11 +20,11 @@ function showTip(target: HTMLElement, lines: [string, string][]): void {
   tooltip.classList.add('is-visible');
 }
 
-function hideTip(): void {
+export function hideTip(): void {
   tooltip?.classList.remove('is-visible');
 }
 
-function bindTip(el: HTMLElement, lines: () => [string, string][]): void {
+export function bindTip(el: HTMLElement, lines: () => [string, string][]): void {
   el.addEventListener('mouseenter', () => showTip(el, lines()));
   el.addEventListener('mouseleave', hideTip);
   el.addEventListener('focus', () => showTip(el, lines()));
@@ -147,4 +147,90 @@ export function renderSubjectChart(root: HTMLElement, data: SubjectStat[], passM
   }
   const note = root.querySelector('.chart-note');
   if (note) note.textContent = unused ? `${unused} subject${unused === 1 ? '' : 's'} without results not shown.` : '';
+}
+
+/**
+ * Class average by term: one line on a fixed 0–100 scale with the pass mark as a
+ * dashed reference. Hovering anywhere in a term's column shows a crosshair and tooltip.
+ */
+export function renderTrend(root: HTMLElement, points: TermPoint[], passMark: number, showTable: boolean): void {
+  if (showTable) {
+    root.replaceChildren(dataTable('Class average by term', ['Term', 'Average', 'Pass rate', 'Graded'], points.map((p) => [p.name, fmt.pct(p.mean), fmt.pct(p.passRate), String(p.graded)])));
+    return;
+  }
+  const withData = points.filter((p) => p.mean !== null);
+  if (withData.length === 0) {
+    root.replaceChildren(h('p', { class: 'chart-empty muted' }, 'The trend appears once results are recorded.'));
+    return;
+  }
+
+  const W = Math.max(280, Math.round(root.clientWidth || 520));
+  const H = 220;
+  const m = { top: 16, right: 44, bottom: 28, left: 34 };
+  const iw = W - m.left - m.right;
+  const ih = H - m.top - m.bottom;
+  const n = points.length;
+  const x = (i: number) => m.left + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
+  const y = (v: number) => m.top + ((100 - v) * ih) / 100;
+
+  const chart = svg('svg', { class: 'linechart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Class average by term: ${points.map((p) => `${p.name} ${fmt.pct(p.mean)}`).join(', ')}` });
+
+  for (const v of [0, 25, 50, 75, 100]) {
+    chart.append(svg('line', { class: v === 0 ? 'linechart__axis' : 'linechart__grid', x1: m.left, x2: W - m.right, y1: y(v), y2: y(v) }));
+    chart.append(svg('text', { class: 'linechart__tick', x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, `${v}`));
+  }
+  chart.append(svg('line', { class: 'linechart__ref', x1: m.left, x2: W - m.right, y1: y(passMark), y2: y(passMark) }));
+  chart.append(svg('text', { class: 'linechart__ref-label', x: W - m.right + 6, y: y(passMark) + 4 }, `Pass`));
+
+  points.forEach((p, i) => chart.append(svg('text', { class: 'linechart__tick', x: x(i), y: H - 8, 'text-anchor': 'middle' }, p.name)));
+
+  // Line, broken where a term has no data.
+  let d = '';
+  let pen = false;
+  points.forEach((p, i) => {
+    if (p.mean === null) return void (pen = false);
+    d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.mean).toFixed(1)}`;
+    pen = true;
+  });
+  const line = svg('path', { class: 'linechart__line', d });
+  chart.append(line);
+
+  const crosshair = svg('line', { class: 'linechart__cross', x1: 0, x2: 0, y1: m.top, y2: m.top + ih });
+  chart.append(crosshair);
+
+  points.forEach((p, i) => {
+    if (p.mean !== null) chart.append(svg('circle', { class: 'linechart__dot', cx: x(i), cy: y(p.mean), r: 4 }));
+  });
+  const last = [...points].reverse().find((p) => p.mean !== null)!;
+  const lastI = points.indexOf(last);
+  chart.append(svg('text', { class: 'linechart__direct', x: x(lastI) + 8, y: y(last.mean!) - 8 }, fmt.pct(last.mean)));
+
+  // Hit areas: one column per term, wider than the mark.
+  const colW = n === 1 ? iw : iw / (n - 1);
+  points.forEach((p, i) => {
+    const hit = svg('rect', { class: 'linechart__hit', x: Math.max(m.left - colW / 2, x(i) - colW / 2), y: m.top, width: colW, height: ih, tabindex: 0, 'aria-label': `${p.name}: average ${fmt.pct(p.mean)}, pass rate ${fmt.pct(p.passRate)}` });
+    const show = () => {
+      crosshair.setAttribute('x1', String(x(i)));
+      crosshair.setAttribute('x2', String(x(i)));
+      chart.classList.add('is-hovering');
+      showTip(hit, [[p.name, ''], ['Average', fmt.pct(p.mean)], ['Pass rate', fmt.pct(p.passRate)], ['Graded', String(p.graded)]]);
+    };
+    const hide = () => {
+      chart.classList.remove('is-hovering');
+      hideTip();
+    };
+    hit.addEventListener('mouseenter', show);
+    hit.addEventListener('focus', show);
+    hit.addEventListener('mouseleave', hide);
+    hit.addEventListener('blur', hide);
+    chart.append(hit);
+  });
+
+  const prev = root.querySelector('.linechart__line') as SVGPathElement | null;
+  const animate = !prev && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.replaceChildren(chart, withData.length === 1 ? h('p', { class: 'chart-note muted' }, 'Add another term in Settings to see a trend.') : '');
+  if (animate && typeof line.getTotalLength === 'function') {
+    const len = line.getTotalLength();
+    line.animate([{ strokeDasharray: `${len}`, strokeDashoffset: `${len}` }, { strokeDasharray: `${len}`, strokeDashoffset: '0' }], { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }
 }

@@ -1,4 +1,5 @@
 import { applyImport, CSV_HEADER, planImport, toCsv, type ImportPlan } from '../csv';
+import { termName } from '../grading';
 import { store } from '../store';
 import { openDialog } from './dialog';
 import { download, h, pickFile } from './dom';
@@ -8,16 +9,18 @@ import { toast } from './toast';
 const MAX_ERRORS_SHOWN = 50;
 
 function downloadTemplate(): void {
-  download('veritas-template.csv', toCsv([[...CSV_HEADER], ['2026-0001', 'Jane Doe', 'Mathematics', 88], ['2026-0001', 'Jane Doe', 'English', 74.5]]), 'text/csv');
+  download('veritas-template.csv', toCsv([[...CSV_HEADER], ['2026-0001', 'Jane Doe', '10A', 'Term 1', 'Mathematics', 88], ['2026-0001', 'Jane Doe', '10A', 'Term 1', 'English', 74.5]]), 'text/csv');
 }
 
-export async function openImport(): Promise<void> {
+/** `defaultTermId` receives rows that have no term column (or a blank term). */
+export async function openImport(defaultTermId: string): Promise<void> {
+  const defaultTerm = termName(store.db.settings, defaultTermId);
   const chooser = h(
     'div',
     { class: 'import-intro' },
     h('p', null, 'Import a CSV with one row per result. Columns:'),
     h('ul', { class: 'code-list' }, ...CSV_HEADER.map((c) => h('li', null, h('code', null, c)))),
-    h('p', { class: 'muted' }, 'Rows with the same student_id are combined. New subjects are added automatically. Header names like "ID", "Course" or "Grade" are also recognised.'),
+    h('p', { class: 'muted' }, `Only student_id and name are required. Rows with the same student_id are combined. New subjects and terms are added automatically; rows without a term go into ${defaultTerm}. Header names like "ID", "Course", "Grade" or "Group" are also recognised.`),
     h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onclick: downloadTemplate }, icon('download', 14), 'Download template'),
   );
   const choose = h('button', { type: 'button', class: 'btn btn--primary' }, icon('upload', 14), 'Choose CSV file…');
@@ -26,7 +29,7 @@ export async function openImport(): Promise<void> {
   choose.addEventListener('click', async () => {
     const file = await pickFile('.csv,text/csv');
     if (!file) return;
-    const plan = planImport(await file.text(), store.db.settings.subjects);
+    const plan = planImport(await file.text(), store.db.settings.subjects, store.db.settings.terms, defaultTerm);
     showPreview(dlg.el, plan, file.name, () => void dlg.close());
   });
 }
@@ -64,7 +67,7 @@ function showPreview(dialog: HTMLDialogElement, plan: ImportPlan, fileName: stri
       h('div', null, h('dt', null, 'Results'), h('dd', null, String(resultCount))),
       h('div', null, h('dt', null, 'New subjects'), h('dd', null, String(plan.newSubjects.length))),
     ),
-    plan.newSubjects.length ? h('p', { class: 'muted' }, 'Will add: ', plan.newSubjects.join(', ')) : null,
+    plan.newSubjects.length || plan.newTerms.length ? h('p', { class: 'muted' }, 'Will add: ', [...plan.newSubjects, ...plan.newTerms.map((t) => `${t} (term)`)].join(', ')) : null,
     errors,
     plan.students.size ? mode : h('p', null, 'Nothing to import.'),
     ].filter((n): n is NonNullable<typeof n> => n !== null),
@@ -78,8 +81,8 @@ function showPreview(dialog: HTMLDialogElement, plan: ImportPlan, fileName: stri
   confirm.addEventListener('click', () => {
     const chosen = (mode.querySelector('input:checked') as HTMLInputElement).value as 'merge' | 'replace';
     const previous = store.db;
-    store.replace(applyImport(store.db, plan, chosen));
+    store.replace(applyImport(store.db, plan, chosen), { kind: 'import', message: `Imported ${plan.students.size} students from ${fileName} (${chosen})` });
     close();
-    toast(`Imported ${plan.students.size} students`, { tone: 'success', action: { label: 'Undo', run: () => store.replace(previous) } });
+    toast(`Imported ${plan.students.size} students`, { tone: 'success', action: { label: 'Undo', run: () => store.replace(previous, { kind: 'restore', message: `Undid import of ${fileName}` }) } });
   });
 }
