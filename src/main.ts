@@ -573,9 +573,39 @@ function boot(): void {
   }
   if (store.db.students.length > 0) setTimeout(() => startTour(), 800);
 
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined));
+  // Home-screen shortcut: /?action=add
+  if (new URLSearchParams(location.search).get('action') === 'add') {
+    history.replaceState(null, '', location.pathname);
+    newStudent();
   }
+
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) registerServiceWorker();
+}
+
+/** Registers the offline service worker and offers a reload when a new version is ready. */
+function registerServiceWorker(): void {
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      const offer = (worker: ServiceWorker) =>
+        toast('A new version of the app is ready', { duration: 15000, action: { label: 'Reload', run: () => worker.postMessage('skip-waiting') } });
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        worker?.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) offer(worker);
+        });
+      });
+      let reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+      });
+    } catch {
+      /* offline support is optional */
+    }
+  });
 }
 
 boot();
