@@ -1,233 +1,154 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="The Veritas Engine — a gradebook for recording student results, tracking performance and printing reports." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>The Veritas Engine</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-</head>
-<body>
-    <div class="bg-animation">
-        <div class="floating-particles"></div>
-    </div>
-    
-    <div class="container">
-        <header class="cyber-header">
-            <div class="header-content">
-                <div class="logo-section">
-                    <div class="logo-icon">
-                        <i class="fas fa-brain"></i>
-                    </div>
-                    <div class="header-text">
-                        <h1 class="glitch" data-text="The Veritas Engine">The Veritas Engine</h1>
-                        <p class="subtitle">Advanced Student Performance Matrix</p>
-                    </div>
-                </div>
-                <div class="status-indicator">
-                    <div class="pulse-dot"></div>
-                    <span>SYSTEM ONLINE</span>
-                </div>
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      try {
+        var t = JSON.parse(localStorage.getItem('veritas:db:v3') || '{}').settings?.theme;
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div id="app">
+      <header class="topbar">
+        <div class="topbar__inner">
+          <div class="brand">
+            <img src="/favicon.svg" alt="" width="28" height="28" />
+            <div>
+              <h1 class="brand__name">The Veritas Engine</h1>
+              <p class="brand__tag">Student performance</p>
             </div>
-        </header>
-        
-        <div class="dashboard-grid">
-            <div class="stats-panel">
-                <div class="panel-header">
-                    <h2><i class="fas fa-chart-line"></i> ANALYTICS</h2>
-                </div>
-                <div class="stats-container">
-                    <div class="stat-card">
-                        <div class="stat-icon">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <div class="stat-data">
-                            <div class="stat-number" id="total-students">0</div>
-                            <div class="stat-label">REGISTERED STUDENTS</div>
-                        </div>
-                        <div class="stat-bar">
-                            <div class="stat-fill"></div>
-                        </div>
-                    </div>
-                    
-                    <div class="stat-card">
-                        <div class="stat-icon">
-                            <i class="fas fa-trophy"></i>
-                        </div>
-                        <div class="stat-data">
-                            <div class="stat-number" id="avg-grade">0.0</div>
-                            <div class="stat-label">AVERAGE PERFORMANCE</div>
-                        </div>
-                        <div class="stat-bar">
-                            <div class="stat-fill"></div>
-                        </div>
-                    </div>
-                    
-                    <div class="stat-card">
-                        <div class="stat-icon">
-                            <i class="fas fa-crown"></i>
-                        </div>
-                        <div class="stat-data">
-                            <div class="stat-number" id="top-performer">NONE</div>
-                            <div class="stat-label">TOP PERFORMER</div>
-                        </div>
-                        <div class="stat-bar">
-                            <div class="stat-fill"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="input-panel">
-                <div class="panel-header">
-                    <h2><i class="fas fa-plus-circle"></i> ADD STUDENT</h2>
-                </div>
-                <form id="student-form" class="cyber-form">
-                    <div class="form-row">
-                        <div class="input-group">
-                            <label for="name">FULL NAME</label>
-                            <input type="text" id="name" required>
-                            <div class="input-line"></div>
-                        </div>
-                        <div class="input-group">
-                            <label for="id">STUDENT ID</label>
-                            <input type="text" id="id" required>
-                            <div class="input-line"></div>
-                        </div>
-                    </div>
-                    
-                    <div class="form-row">
-                        <div class="input-group">
-                            <label for="grade">PERFORMANCE SCORE</label>
-                            <input type="number" id="grade" min="0" max="100" required>
-                            <div class="input-line"></div>
-                        </div>
-                        <div class="input-group">
-                            <label for="course">COURSE MODULE</label>
-                            <select id="course" required>
-                                <option value="">Select Module</option>
-                                <option value="Mathematics">Mathematics</option>
-                                <option value="Science">Science</option>
-                                <option value="English">English</option>
-                                <option value="History">History</option>
-                                <option value="Computer Science">Computer Science</option>
-                                <option value="Physics">Physics</option>
-                                <option value="Chemistry">Chemistry</option>
-                                <option value="Biology">Biology</option>
-                            </select>
-                            <div class="input-line"></div>
-                        </div>
-                    </div>
-                    
-                    <button type="submit" class="cyber-btn">
-                        <span>INITIALIZE STUDENT</span>
-                        <div class="btn-glow"></div>
-                    </button>
-                </form>
-            </div>
+          </div>
+          <div class="topbar__actions">
+            <button type="button" class="save-status" id="save-status" aria-live="polite"></button>
+            <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
+            <button type="button" class="icon-btn" id="open-settings" aria-label="Settings"></button>
+          </div>
         </div>
-        
-        <div class="data-panel">
-            <div class="panel-header">
-                <h2><i class="fas fa-database"></i> STUDENT DATABASE</h2>
-                <div class="search-container">
-                    <div class="search-box">
-                        <input type="text" id="search-input" placeholder="Search database...">
-                        <button id="search-btn" class="search-btn">
-                            <i class="fas fa-search"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="table-container">
-                <table class="cyber-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>NAME</th>
-                            <th>MODULE</th>
-                            <th>SCORE</th>
-                            <th>STATUS</th>
-                            <th>ACTIONS</th>
-                        </tr>
-                    </thead>
-                    <tbody id="student-list">
-                        <!-- Student data will be inserted here -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        
-        <div class="performance-panel">
-            <div class="panel-header">
-                <h2><i class="fas fa-chart-bar"></i> PERFORMANCE MATRIX</h2>
-            </div>
-            <div class="chart-container" id="grade-chart">
-                <!-- Grade distribution will be inserted here -->
-            </div>
-        </div>
-    </div>
-    
-    <!-- Edit Student Modal -->
-    <div class="modal" id="edit-modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>MODIFY STUDENT DATA</h2>
-                <span class="close-btn">&times;</span>
-            </div>
-            <form id="edit-form" class="cyber-form">
-                <input type="hidden" id="edit-index">
-                <div class="form-row">
-                    <div class="input-group">
-                        <label for="edit-name">FULL NAME</label>
-                        <input type="text" id="edit-name" required>
-                        <div class="input-line"></div>
-                    </div>
-                    <div class="input-group">
-                        <label for="edit-id">STUDENT ID</label>
-                        <input type="text" id="edit-id" required readonly>
-                        <div class="input-line"></div>
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="input-group">
-                        <label for="edit-grade">PERFORMANCE SCORE</label>
-                        <input type="number" id="edit-grade" min="0" max="100" required>
-                        <div class="input-line"></div>
-                    </div>
-                    <div class="input-group">
-                        <label for="edit-course">COURSE MODULE</label>
-                        <select id="edit-course" required>
-                            <option value="Mathematics">Mathematics</option>
-                            <option value="Science">Science</option>
-                            <option value="English">English</option>
-                            <option value="History">History</option>
-                            <option value="Computer Science">Computer Science</option>
-                            <option value="Physics">Physics</option>
-                            <option value="Chemistry">Chemistry</option>
-                            <option value="Biology">Biology</option>
-                        </select>
-                        <div class="input-line"></div>
-                    </div>
-                </div>
-                
-                <button type="submit" class="cyber-btn">
-                    <span>UPDATE RECORDS</span>
-                    <div class="btn-glow"></div>
-                </button>
-            </form>
-        </div>
-    </div>
-    
-    <footer class="cyber-footer">
-        <div class="footer-content">
-            <p>THE VERITAS ENGINE &copy; 2025 Mighty Dragon | All rights reserved</p>
-            <div class="footer-line"></div>
-        </div>
-    </footer>
+      </header>
 
-    <script src="script.js"></script>
-</body>
+      <main id="main" class="page" tabindex="-1">
+        <section class="scope" aria-label="Scope">
+          <label class="scope__label" for="scope-subject">Showing</label>
+          <select id="scope-subject" class="input input--inline"></select>
+        </section>
+
+        <section class="tiles" aria-label="Summary">
+          <article class="tile">
+            <h2 class="tile__label">Students</h2>
+            <p class="tile__value num" id="t-students">0</p>
+            <p class="tile__sub" id="t-students-sub"></p>
+          </article>
+          <article class="tile">
+            <h2 class="tile__label" id="t-mean-label">Class average</h2>
+            <p class="tile__value num" id="t-mean">—</p>
+            <p class="tile__sub" id="t-mean-sub"></p>
+          </article>
+          <article class="tile">
+            <h2 class="tile__label">Pass rate</h2>
+            <p class="tile__value num" id="t-pass">—</p>
+            <div class="meter" id="t-pass-meter" aria-hidden="true"><div class="meter__fill"></div></div>
+            <p class="tile__sub" id="t-pass-sub"></p>
+          </article>
+          <article class="tile">
+            <h2 class="tile__label">Top performer</h2>
+            <p class="tile__value tile__value--text" id="t-top">—</p>
+            <p class="tile__sub" id="t-top-sub"></p>
+          </article>
+        </section>
+
+        <section class="panel panel--table" aria-labelledby="students-heading">
+          <div class="panel__head">
+            <h2 id="students-heading" class="panel__title">Students</h2>
+            <div class="toolbar" id="toolbar">
+              <div class="search">
+                <span class="search__icon" id="search-icon"></span>
+                <input id="search" class="input search__input" type="search" placeholder="Search name or ID" aria-label="Search students" autocomplete="off" />
+                <kbd class="search__kbd" aria-hidden="true">/</kbd>
+              </div>
+              <select id="filter-standing" class="input input--inline" aria-label="Filter by standing">
+                <option value="all">All standings</option>
+                <option value="passing">Passing</option>
+                <option value="failing">Below pass</option>
+                <option value="none">No results</option>
+              </select>
+              <div class="toolbar__spacer"></div>
+              <button type="button" class="btn btn--secondary" id="btn-import"></button>
+              <button type="button" class="btn btn--secondary" id="btn-export"></button>
+              <button type="button" class="btn btn--primary" id="btn-add"></button>
+            </div>
+          </div>
+
+          <div class="bulkbar" id="bulkbar" hidden>
+            <span id="bulk-count"></span>
+            <button type="button" class="btn btn--ghost btn--sm" id="bulk-export">Export selected</button>
+            <button type="button" class="btn btn--danger-ghost btn--sm" id="bulk-delete">Delete selected</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="bulk-clear">Clear selection</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="table" id="student-table">
+              <thead>
+                <tr>
+                  <th class="col-check"><input type="checkbox" id="select-all" aria-label="Select all on this page" /></th>
+                  <th data-sort="name" aria-sort="ascending"><button type="button">Name</button></th>
+                  <th data-sort="code"><button type="button">Student ID</button></th>
+                  <th data-sort="subjects" class="col-num"><button type="button">Subjects</button></th>
+                  <th data-sort="score" class="col-num"><button type="button" id="score-col-label">Average</button></th>
+                  <th class="col-grade">Grade</th>
+                  <th>Standing</th>
+                  <th class="col-actions"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="student-rows"></tbody>
+            </table>
+            <div class="empty" id="empty" hidden></div>
+          </div>
+
+          <footer class="pager" id="pager"></footer>
+        </section>
+
+        <div class="charts">
+          <section class="panel" aria-labelledby="dist-heading">
+            <div class="panel__head">
+              <div>
+                <h2 id="dist-heading" class="panel__title">Grade distribution</h2>
+                <p class="panel__sub" id="dist-sub">Students per grade</p>
+              </div>
+              <button type="button" class="btn btn--ghost btn--sm" data-table-toggle="dist" aria-pressed="false">Table</button>
+            </div>
+            <div class="chart" id="chart-dist"></div>
+          </section>
+          <section class="panel" aria-labelledby="subj-heading">
+            <div class="panel__head">
+              <div>
+                <h2 id="subj-heading" class="panel__title">Average by subject</h2>
+                <p class="panel__sub">Mean score across all recorded results</p>
+              </div>
+              <button type="button" class="btn btn--ghost btn--sm" data-table-toggle="subj" aria-pressed="false">Table</button>
+            </div>
+            <div class="chart" id="chart-subj"></div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <p>The Veritas Engine &copy; <span id="year"></span> Mighty Dragon</p>
+        <p class="muted">Shortcuts: <kbd>/</kbd> search · <kbd>N</kbd> new student</p>
+      </footer>
+    </div>
+
+    <div id="print-root" aria-hidden="true"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

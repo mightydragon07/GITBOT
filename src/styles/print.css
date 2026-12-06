@@ -1,0 +1,82 @@
+#print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  #app,
+  dialog,
+  .toast-region,
+  .chart-tip {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block;
+  }
+
+  .report__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 12pt;
+    margin-bottom: 18pt;
+    border-bottom: 2px solid #000;
+  }
+
+  .report__eyebrow {
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #555;
+  }
+
+  .report h1 {
+    font-size: 22pt;
+    margin: 4pt 0;
+  }
+
+  .report table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .report th,
+  .report td {
+    padding: 7pt 6pt;
+    border-bottom: 1px solid #ccc;
+    text-align: left;
+  }
+
+  .report thead th {
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #555;
+    border-bottom: 1.5px solid #000;
+  }
+
+  .report tfoot th {
+    border-top: 1.5px solid #000;
+    border-bottom: 0;
+  }
+
+  .report__foot {
+    margin-top: 18pt;
+    font-size: 9pt;
+    color: #555;
+  }
+}
